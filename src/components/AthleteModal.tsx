@@ -198,13 +198,13 @@ export default function AthleteModal({ athlete, onClose, currentUserId }: Athlet
             <h4 className="text-xs font-bold text-gray-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <Target className="w-3.5 h-3.5 text-emerald-400" /> Objetivos e Metas
             </h4>
-            {athlete.goals ? (
+            {athlete.goals && athlete.goals.trim() ? (
               <p className="text-xs text-gray-300 leading-relaxed italic bg-black/30 p-2.5 rounded-lg border border-emerald-950/60">
                 "{athlete.goals}"
               </p>
             ) : (
-              <p className="text-xs text-gray-500 italic">
-                Nenhum objetivo cadastrado no momento.
+              <p className="text-xs text-amber-400 font-bold leading-relaxed italic bg-black/30 p-2.5 rounded-lg border border-amber-500/40">
+                "ô seu otário, coloque suas metas"
               </p>
             )}
           </div>

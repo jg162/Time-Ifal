@@ -372,14 +372,14 @@ export default function DashboardPage() {
                   </Link>
                 </div>
 
-                {latestEval?.goals || profile?.bio_goals ? (
+                {latestEval?.goals?.trim() || profile?.bio_goals?.trim() ? (
                   <p className="text-sm text-gray-300 leading-relaxed italic bg-black/40 p-4 rounded-xl border border-emerald-950/80">
-                    "{latestEval?.goals || profile?.bio_goals}"
+                    "{latestEval?.goals?.trim() || profile?.bio_goals?.trim()}"
                   </p>
                 ) : (
-                  <div className="text-center py-6 text-xs text-gray-500">
-                    Nenhum objetivo registrado ainda. Acesse "Meu Perfil" ou cadastre uma "Nova Avaliação" para detalhar suas metas de voleibol.
-                  </div>
+                  <p className="text-sm text-amber-400 font-bold leading-relaxed italic bg-black/40 p-4 rounded-xl border border-amber-500/40">
+                    "ô seu otário, coloque suas metas"
+                  </p>
                 )}
               </div>
 
