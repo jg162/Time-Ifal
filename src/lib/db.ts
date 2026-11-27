@@ -77,6 +77,12 @@ export async function getUserById(id: string): Promise<User | null> {
   return sql.getUserById(id)
 }
 
+export async function getAllUsersForQuickConnect(): Promise<{ id: string; name: string; email: string; avatar_url?: string; position?: string; team_name?: string }[]> {
+  if (useSupabase()) return supabase.getAllUsersForQuickConnect()
+  const sql = await getSqlite()
+  return sql.getAllUsersForQuickConnect()
+}
+
 export async function createUser(user: { id: string; email: string; password_hash: string; name: string; avatar_url?: string }): Promise<User> {
   if (useSupabase()) return supabase.createUser(user)
   const sql = await getSqlite()

@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 const COOKIE_NAME = 'volley_performance_token';
 
 // Páginas acessíveis sem sessão
-const PUBLIC_PAGES = ['/login', '/cadastro', '/recuperar-senha'];
+const PUBLIC_PAGES = ['/login', '/cadastro'];
 
 // Cartão público: /cartao/[slug] é aberto por links compartilhados
 const PUBLIC_PREFIXES = ['/cartao/'];
@@ -20,6 +20,13 @@ export function middleware(request: NextRequest) {
 
   // APIs fazem a própria validação (JWT assinado + usuário no banco)
   if (pathname.startsWith('/api/')) return NextResponse.next();
+
+  // Redireciona tentativa de recuperação de conta para a conexão de atletas
+  if (pathname === '/recuperar-senha') {
+    const url = request.nextUrl.clone();
+    url.pathname = '/login';
+    return NextResponse.redirect(url);
+  }
 
   const isPublicPage = PUBLIC_PAGES.includes(pathname);
   const isPublicPrefix = PUBLIC_PREFIXES.some(p => pathname.startsWith(p));

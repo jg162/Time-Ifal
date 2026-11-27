@@ -270,6 +270,39 @@ export function getUserById(id: string): User | null {
   return user;
 }
 
+export function getAllUsersForQuickConnect(): { id: string; name: string; email: string; avatar_url?: string; position?: string; team_name?: string }[] {
+  const db = getDatabase();
+  try {
+    const rows = db.prepare(`
+      SELECT 
+        u.id, 
+        u.name, 
+        u.email, 
+        u.avatar_url, 
+        p.preferred_position as position, 
+        p.avatar_url as p_avatar,
+        t.name as team_name
+      FROM users u
+      LEFT JOIN profiles p ON p.user_id = u.id
+      LEFT JOIN team_members tm ON tm.user_id = u.id
+      LEFT JOIN teams t ON t.id = tm.team_id
+      ORDER BY u.name ASC
+    `).all() as any[];
+
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      email: r.email,
+      avatar_url: r.avatar_url || r.p_avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(r.name)}`,
+      position: r.position || 'Atleta',
+      team_name: r.team_name || undefined,
+    }));
+  } catch (err) {
+    console.error('SQLite getAllUsersForQuickConnect error:', err);
+    return [];
+  }
+}
+
 export function createUser(user: { id: string; email: string; password_hash: string; name: string; avatar_url?: string }): User {
   const db = getDatabase();
   const now = new Date().toISOString();

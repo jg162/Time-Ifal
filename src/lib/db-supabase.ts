@@ -273,6 +273,69 @@ export async function getUserById(id: string): Promise<User | null> {
   return user
 }
 
+export async function getAllUsersForQuickConnect(): Promise<{ id: string; name: string; email: string; avatar_url?: string; position?: string; team_name?: string }[]> {
+  if (!isSupabase()) return []
+  const sb = getSupabase()
+  if (!sb) return []
+
+  try {
+    const { data: users, error } = await sb
+      .from('users')
+      .select('id, name, email, avatar_url')
+      .order('name', { ascending: true })
+
+    if (error || !users) return []
+
+    let posMap = new Map<string, { position?: string; avatar_url?: string }>()
+    try {
+      const { data: profiles } = await sb.from('profiles').select('user_id, preferred_position, avatar_url, bio_goals')
+      if (profiles) {
+        profiles.forEach((p: any) => {
+          let av = p.avatar_url
+          if (!av && p.bio_goals) {
+            const parsed = extractAthleteMetaFromBio(p.bio_goals)
+            av = parsed?.meta?.avatar_url
+          }
+          posMap.set(p.user_id, {
+            position: p.preferred_position || 'Atleta',
+            avatar_url: av,
+          })
+        })
+      }
+    } catch {}
+
+    let userTeamMap = new Map<string, string>()
+    try {
+      const { data: teams } = await sb.from('teams').select('id, name')
+      const teamNames = new Map<string, string>()
+      if (teams) teams.forEach((t: any) => teamNames.set(t.id, t.name))
+
+      const { data: members } = await sb.from('team_members').select('user_id, team_id')
+      if (members) {
+        members.forEach((m: any) => {
+          const tName = teamNames.get(m.team_id)
+          if (tName) userTeamMap.set(m.user_id, tName)
+        })
+      }
+    } catch {}
+
+    return users.map((u: any) => {
+      const prof = posMap.get(u.id)
+      return {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        avatar_url: u.avatar_url || prof?.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(u.name)}`,
+        position: prof?.position || 'Atleta',
+        team_name: userTeamMap.get(u.id) || undefined,
+      }
+    })
+  } catch (err) {
+    console.error('getAllUsersForQuickConnect error:', err)
+    return []
+  }
+}
+
 export async function createUser(user: { id: string; email: string; password_hash: string; name: string; avatar_url?: string }): Promise<User> {
   if (!isSupabase()) throw new Error('createUser via Supabase não disponível localmente')
   const sb = getSupabase()!
