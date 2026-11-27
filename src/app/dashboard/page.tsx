@@ -51,6 +51,7 @@ export default function DashboardPage() {
         ]);
 
         if (!authRes.ok) {
+          await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
           router.push('/login');
           return;
         }
@@ -73,6 +74,7 @@ export default function DashboardPage() {
         }
       } catch (err) {
         console.error('Failed to load dashboard data:', err);
+        await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
         router.push('/login');
       } finally {
         setLoading(false);

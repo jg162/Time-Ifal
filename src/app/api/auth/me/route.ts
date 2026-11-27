@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUserFromRequest } from '@/lib/auth';
+import { getCurrentUserFromRequest, clearAuthCookie } from '@/lib/auth';
 import { getProfileByUserId, getEvaluationsByUserId, getUserTeam } from '@/lib/db';
 import { ensureSeedData } from '@/lib/seed';
 
@@ -10,7 +10,9 @@ export async function GET(request: NextRequest) {
     await ensureSeedData();
     const user = await getCurrentUserFromRequest(request);
     if (!user) {
-      return NextResponse.json({ authenticated: false, user: null }, { status: 401 });
+      const response = NextResponse.json({ authenticated: false, user: null }, { status: 401 });
+      clearAuthCookie(response);
+      return response;
     }
 
     const profile = await getProfileByUserId(user.id);

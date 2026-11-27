@@ -40,8 +40,9 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // Usuário logado não precisa ver login/cadastro/capa
-  if (hasSession && (isPublicPage || pathname === '/')) {
+  // Redireciona apenas da capa ('/') para o dashboard quando houver sessão ativa.
+  // As páginas públicas (/login, /cadastro) permanecem sempre acessíveis para evitar loops de redirecionamento.
+  if (hasSession && pathname === '/') {
     const url = request.nextUrl.clone();
     url.pathname = '/dashboard';
     return NextResponse.redirect(url);
