@@ -32,6 +32,9 @@ import {
   RankingCategory,
   AthleteCardData,
   Laterality,
+  Training,
+  TrainingType,
+  TrainingStatus,
 } from '@/lib/types'
 
 // ---------------------------------------------------------------------------
@@ -1598,3 +1601,174 @@ function calculateAllMetricsSupabase(birthDate: string, weight: number, height: 
 
   return { age, vertical_jump, attack_reach: attackReach ?? null, block_reach: blockReach ?? null, bmi }
 }
+
+// ---------------------------------------------------------------------------
+// TREINOS / WORKOUTS (Supabase)
+// ---------------------------------------------------------------------------
+
+function rowToTrainingSupabase(r: any): Training {
+  let types: TrainingType[] = []
+  try {
+    types = typeof r.training_types === 'string' ? JSON.parse(r.training_types) : (r.training_types || [])
+  } catch {
+    types = []
+  }
+
+  let fundamentals: string[] | null = null
+  if (r.worked_fundamentals) {
+    try {
+      fundamentals = typeof r.worked_fundamentals === 'string' ? JSON.parse(r.worked_fundamentals) : r.worked_fundamentals
+    } catch {
+      fundamentals = null
+    }
+  }
+
+  return {
+    id: r.id,
+    user_id: r.user_id,
+    title: r.title,
+    training_date: typeof r.training_date === 'string' ? r.training_date.slice(0, 10) : r.training_date,
+    start_time: r.start_time,
+    end_time: r.end_time || null,
+    training_types: Array.isArray(types) ? types : [],
+    location: r.location || null,
+    description: r.description || null,
+    status: r.status as TrainingStatus,
+    completion_date: r.completion_date ? (typeof r.completion_date === 'string' ? r.completion_date.slice(0, 10) : r.completion_date) : null,
+    actual_duration: r.actual_duration !== null && r.actual_duration !== undefined ? Number(r.actual_duration) : null,
+    worked_fundamentals: Array.isArray(fundamentals) ? fundamentals : null,
+    completion_description: r.completion_description || null,
+    feedback_notes: r.feedback_notes || null,
+    difficulties: r.difficulties || null,
+    goals_achieved: r.goals_achieved || null,
+    created_at: r.created_at,
+    updated_at: r.updated_at,
+  }
+}
+
+export async function createTraining(userId: string, input: {
+  title: string;
+  training_date: string;
+  start_time: string;
+  end_time?: string | null;
+  training_types: TrainingType[];
+  location?: string | null;
+  description?: string | null;
+}): Promise<Training> {
+  if (!isSupabase()) throw new Error('createTraining via Supabase não disponível localmente')
+  const sb = getSupabase()!
+  const now = new Date().toISOString()
+  const id = generateId('trn_')
+
+  const { data, error } = await sb.from('trainings').insert({
+    id,
+    user_id: userId,
+    title: input.title.trim(),
+    training_date: input.training_date.trim(),
+    start_time: input.start_time.trim(),
+    end_time: input.end_time?.trim() || null,
+    training_types: input.training_types || [],
+    location: input.location?.trim() || null,
+    description: input.description?.trim() || null,
+    status: 'planejado',
+    created_at: now,
+    updated_at: now,
+  }).select().single()
+
+  if (error || !data) throw error ?? new Error('Falha ao criar treino')
+  return rowToTrainingSupabase(data)
+}
+
+export async function getTrainingsByUserId(userId: string, filters?: {
+  startDate?: string;
+  endDate?: string;
+  status?: TrainingStatus;
+  fundamental?: string;
+}): Promise<Training[]> {
+  if (!isSupabase()) return []
+  const sb = getSupabase()
+  if (!sb) return []
+
+  let q = sb.from('trainings').select('*').eq('user_id', userId)
+
+  if (filters?.status) {
+    q = q.eq('status', filters.status)
+  }
+  if (filters?.startDate) {
+    q = q.gte('training_date', filters.startDate)
+  }
+  if (filters?.endDate) {
+    q = q.lte('training_date', filters.endDate)
+  }
+
+  q = q.order('training_date', { ascending: false }).order('start_time', { ascending: false })
+
+  const { data, error } = await q
+  if (error || !data) return []
+
+  let list = data.map(rowToTrainingSupabase)
+
+  if (filters?.fundamental) {
+    const fLower = filters.fundamental.toLowerCase()
+    list = list.filter(t =>
+      t.training_types.some(type => type.toLowerCase() === fLower) ||
+      (t.worked_fundamentals && t.worked_fundamentals.some(fun => fun.toLowerCase().includes(fLower)))
+    )
+  }
+
+  return list
+}
+
+export async function getTrainingById(id: string, userId: string): Promise<Training | null> {
+  if (!isSupabase()) return null
+  const sb = getSupabase()
+  if (!sb) return null
+
+  const { data, error } = await sb.from('trainings').select('*').eq('id', id).eq('user_id', userId).maybeSingle()
+  if (error || !data) return null
+  return rowToTrainingSupabase(data)
+}
+
+export async function updateTraining(id: string, userId: string, data: Partial<Training>): Promise<Training | null> {
+  if (!isSupabase()) throw new Error('updateTraining via Supabase não disponível localmente')
+  const sb = getSupabase()!
+  const now = new Date().toISOString()
+
+  const payload: any = { updated_at: now }
+
+  if (data.title !== undefined) payload.title = data.title.trim()
+  if (data.training_date !== undefined) payload.training_date = data.training_date.trim()
+  if (data.start_time !== undefined) payload.start_time = data.start_time.trim()
+  if (data.end_time !== undefined) payload.end_time = data.end_time ? data.end_time.trim() : null
+  if (data.training_types !== undefined) payload.training_types = data.training_types
+  if (data.location !== undefined) payload.location = data.location ? data.location.trim() : null
+  if (data.description !== undefined) payload.description = data.description ? data.description.trim() : null
+  if (data.status !== undefined) payload.status = data.status
+
+  if (data.completion_date !== undefined) payload.completion_date = data.completion_date ? data.completion_date.trim() : null
+  if (data.actual_duration !== undefined) payload.actual_duration = data.actual_duration !== null ? Number(data.actual_duration) : null
+  if (data.worked_fundamentals !== undefined) payload.worked_fundamentals = data.worked_fundamentals
+  if (data.completion_description !== undefined) payload.completion_description = data.completion_description ? data.completion_description.trim() : null
+  if (data.feedback_notes !== undefined) payload.feedback_notes = data.feedback_notes ? data.feedback_notes.trim() : null
+  if (data.difficulties !== undefined) payload.difficulties = data.difficulties ? data.difficulties.trim() : null
+  if (data.goals_achieved !== undefined) payload.goals_achieved = data.goals_achieved ? data.goals_achieved.trim() : null
+
+  const { data: updated, error } = await sb
+    .from('trainings')
+    .update(payload)
+    .eq('id', id)
+    .eq('user_id', userId)
+    .select()
+    .maybeSingle()
+
+  if (error || !updated) return null
+  return rowToTrainingSupabase(updated)
+}
+
+export async function deleteTraining(id: string, userId: string): Promise<boolean> {
+  if (!isSupabase()) throw new Error('deleteTraining via Supabase não disponível localmente')
+  const sb = getSupabase()!
+  const { error } = await sb.from('trainings').delete().eq('id', id).eq('user_id', userId)
+  return !error
+}
+

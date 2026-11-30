@@ -3,14 +3,14 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, User, PlusCircle, ClipboardList, Users } from 'lucide-react';
+import { Home, User, PlusCircle, ClipboardList, Users, Calendar } from 'lucide-react';
 
 export default function BottomNav() {
   const pathname = usePathname();
 
   const navItems = [
     { name: 'Início', href: '/dashboard', icon: Home },
-    { name: 'Perfil', href: '/perfil', icon: User },
+    { name: 'Treinos', href: '/treinos', icon: Calendar },
     { name: 'Avaliar', href: '/avaliacao', icon: PlusCircle, highlight: true },
     { name: 'Histórico', href: '/avaliacoes', icon: ClipboardList },
     { name: 'Time', href: '/time', icon: Users },

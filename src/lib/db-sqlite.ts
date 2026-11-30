@@ -19,6 +19,9 @@ import {
   TeamAthlete,
   TeamMember,
   User,
+  Training,
+  TrainingType,
+  TrainingStatus,
 } from './types';
 
 // Singleton database instance
@@ -166,6 +169,28 @@ function initTables(db: Database.Database) {
       UNIQUE(team_id, user_id)
     );
 
+    CREATE TABLE IF NOT EXISTS trainings (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      training_date TEXT NOT NULL,
+      start_time TEXT NOT NULL,
+      end_time TEXT,
+      training_types TEXT NOT NULL DEFAULT '[]',
+      location TEXT,
+      description TEXT,
+      status TEXT NOT NULL DEFAULT 'planejado',
+      completion_date TEXT,
+      actual_duration INTEGER,
+      worked_fundamentals TEXT DEFAULT '[]',
+      completion_description TEXT,
+      feedback_notes TEXT,
+      difficulties TEXT,
+      goals_achieved TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_evaluations_user_id ON evaluations(user_id);
     CREATE INDEX IF NOT EXISTS idx_evaluations_date ON evaluations(evaluation_date);
     CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
@@ -174,6 +199,8 @@ function initTables(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS idx_teams_code ON teams(code);
     CREATE INDEX IF NOT EXISTS idx_team_members_team_id ON team_members(team_id);
     CREATE INDEX IF NOT EXISTS idx_team_members_user_id ON team_members(user_id);
+    CREATE INDEX IF NOT EXISTS idx_trainings_user_id ON trainings(user_id);
+    CREATE INDEX IF NOT EXISTS idx_trainings_date ON trainings(training_date);
   `);
 
   // -------
@@ -1096,6 +1123,7 @@ export function deleteUserAccount(userId: string): boolean {
     db.prepare('DELETE FROM evaluations WHERE user_id = ?').run(userId);
     db.prepare('DELETE FROM goals WHERE user_id = ?').run(userId);
     db.prepare('DELETE FROM achievements WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM trainings WHERE user_id = ?').run(userId);
     try {
       db.prepare('DELETE FROM team_members WHERE user_id = ?').run(userId);
     } catch {}
@@ -1277,3 +1305,201 @@ export function verifyAndUsePasswordReset(email: string, code: string, newPasswo
   tx();
   return true;
 }
+
+// ----------------- TREINOS / WORKOUTS -----------------
+
+function rowToTraining(r: any): Training {
+  let types: TrainingType[] = [];
+  try {
+    types = typeof r.training_types === 'string' ? JSON.parse(r.training_types) : (r.training_types || []);
+  } catch {
+    types = [];
+  }
+
+  let fundamentals: string[] | null = null;
+  if (r.worked_fundamentals) {
+    try {
+      fundamentals = typeof r.worked_fundamentals === 'string' ? JSON.parse(r.worked_fundamentals) : r.worked_fundamentals;
+    } catch {
+      fundamentals = null;
+    }
+  }
+
+  return {
+    id: r.id,
+    user_id: r.user_id,
+    title: r.title,
+    training_date: r.training_date,
+    start_time: r.start_time,
+    end_time: r.end_time || null,
+    training_types: Array.isArray(types) ? types : [],
+    location: r.location || null,
+    description: r.description || null,
+    status: r.status as TrainingStatus,
+    completion_date: r.completion_date || null,
+    actual_duration: r.actual_duration !== null && r.actual_duration !== undefined ? Number(r.actual_duration) : null,
+    worked_fundamentals: Array.isArray(fundamentals) ? fundamentals : null,
+    completion_description: r.completion_description || null,
+    feedback_notes: r.feedback_notes || null,
+    difficulties: r.difficulties || null,
+    goals_achieved: r.goals_achieved || null,
+    created_at: r.created_at,
+    updated_at: r.updated_at,
+  };
+}
+
+export function createTraining(userId: string, input: {
+  title: string;
+  training_date: string;
+  start_time: string;
+  end_time?: string | null;
+  training_types: TrainingType[];
+  location?: string | null;
+  description?: string | null;
+}): Training {
+  const db = getDatabase();
+  const id = 'trn_' + crypto.randomBytes(8).toString('hex');
+  const now = new Date().toISOString();
+
+  db.prepare(`
+    INSERT INTO trainings (
+      id, user_id, title, training_date, start_time, end_time, training_types,
+      location, description, status, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'planejado', ?, ?)
+  `).run(
+    id,
+    userId,
+    input.title.trim(),
+    input.training_date.trim(),
+    input.start_time.trim(),
+    input.end_time?.trim() || null,
+    JSON.stringify(input.training_types || []),
+    input.location?.trim() || null,
+    input.description?.trim() || null,
+    now,
+    now
+  );
+
+  return getTrainingById(id, userId)!;
+}
+
+export function getTrainingsByUserId(userId: string, filters?: {
+  startDate?: string;
+  endDate?: string;
+  status?: TrainingStatus;
+  fundamental?: string;
+}): Training[] {
+  const db = getDatabase();
+  let query = 'SELECT * FROM trainings WHERE user_id = ?';
+  const params: any[] = [userId];
+
+  if (filters?.status) {
+    query += ' AND status = ?';
+    params.push(filters.status);
+  }
+
+  if (filters?.startDate) {
+    query += ' AND training_date >= ?';
+    params.push(filters.startDate);
+  }
+
+  if (filters?.endDate) {
+    query += ' AND training_date <= ?';
+    params.push(filters.endDate);
+  }
+
+  query += ' ORDER BY training_date DESC, start_time DESC';
+
+  const rows = db.prepare(query).all(...params) as any[];
+  let list = rows.map(rowToTraining);
+
+  if (filters?.fundamental) {
+    const fLower = filters.fundamental.toLowerCase();
+    list = list.filter(t =>
+      t.training_types.some(type => type.toLowerCase() === fLower) ||
+      (t.worked_fundamentals && t.worked_fundamentals.some(fun => fun.toLowerCase().includes(fLower)))
+    );
+  }
+
+  return list;
+}
+
+export function getTrainingById(id: string, userId: string): Training | null {
+  const db = getDatabase();
+  const row = db.prepare('SELECT * FROM trainings WHERE id = ? AND user_id = ?').get(id, userId) as any;
+  return row ? rowToTraining(row) : null;
+}
+
+export function updateTraining(id: string, userId: string, data: Partial<Training>): Training | null {
+  const db = getDatabase();
+  const existing = getTrainingById(id, userId);
+  if (!existing) return null;
+
+  const now = new Date().toISOString();
+
+  const title = data.title !== undefined ? data.title.trim() : existing.title;
+  const training_date = data.training_date !== undefined ? data.training_date.trim() : existing.training_date;
+  const start_time = data.start_time !== undefined ? data.start_time.trim() : existing.start_time;
+  const end_time = data.end_time !== undefined ? (data.end_time ? data.end_time.trim() : null) : existing.end_time;
+  const training_types = data.training_types !== undefined ? JSON.stringify(data.training_types) : JSON.stringify(existing.training_types);
+  const location = data.location !== undefined ? (data.location ? data.location.trim() : null) : existing.location;
+  const description = data.description !== undefined ? (data.description ? data.description.trim() : null) : existing.description;
+  const status = data.status !== undefined ? data.status : existing.status;
+
+  const completion_date = data.completion_date !== undefined ? (data.completion_date ? data.completion_date.trim() : null) : existing.completion_date;
+  const actual_duration = data.actual_duration !== undefined ? (data.actual_duration !== null ? Number(data.actual_duration) : null) : existing.actual_duration;
+  const worked_fundamentals = data.worked_fundamentals !== undefined ? JSON.stringify(data.worked_fundamentals || []) : (existing.worked_fundamentals ? JSON.stringify(existing.worked_fundamentals) : null);
+  const completion_description = data.completion_description !== undefined ? (data.completion_description ? data.completion_description.trim() : null) : existing.completion_description;
+  const feedback_notes = data.feedback_notes !== undefined ? (data.feedback_notes ? data.feedback_notes.trim() : null) : existing.feedback_notes;
+  const difficulties = data.difficulties !== undefined ? (data.difficulties ? data.difficulties.trim() : null) : existing.difficulties;
+  const goals_achieved = data.goals_achieved !== undefined ? (data.goals_achieved ? data.goals_achieved.trim() : null) : existing.goals_achieved;
+
+  db.prepare(`
+    UPDATE trainings SET
+      title = ?,
+      training_date = ?,
+      start_time = ?,
+      end_time = ?,
+      training_types = ?,
+      location = ?,
+      description = ?,
+      status = ?,
+      completion_date = ?,
+      actual_duration = ?,
+      worked_fundamentals = ?,
+      completion_description = ?,
+      feedback_notes = ?,
+      difficulties = ?,
+      goals_achieved = ?,
+      updated_at = ?
+    WHERE id = ? AND user_id = ?
+  `).run(
+    title,
+    training_date,
+    start_time,
+    end_time,
+    training_types,
+    location,
+    description,
+    status,
+    completion_date,
+    actual_duration,
+    worked_fundamentals,
+    completion_description,
+    feedback_notes,
+    difficulties,
+    goals_achieved,
+    now,
+    id,
+    userId
+  );
+
+  return getTrainingById(id, userId);
+}
+
+export function deleteTraining(id: string, userId: string): boolean {
+  const db = getDatabase();
+  const res = db.prepare('DELETE FROM trainings WHERE id = ? AND user_id = ?').run(id, userId);
+  return res.changes > 0;
+}
+

@@ -30,6 +30,9 @@ import {
   RankingEntry,
   RankingCategory,
   AthleteCardData,
+  Training,
+  TrainingType,
+  TrainingStatus,
 } from './types'
 
 let sqliteModule: typeof import('./db-sqlite') | null = null
@@ -322,6 +325,53 @@ export async function verifyAndUsePasswordReset(email: string, code: string, new
 }
 
 // ---------------------------------------------------------------------------
+// TREINOS / WORKOUTS
+// ---------------------------------------------------------------------------
+
+export async function createTraining(userId: string, input: {
+  title: string;
+  training_date: string;
+  start_time: string;
+  end_time?: string | null;
+  training_types: TrainingType[];
+  location?: string | null;
+  description?: string | null;
+}): Promise<Training> {
+  if (useSupabase()) return supabase.createTraining(userId, input)
+  const sql = await getSqlite()
+  return sql.createTraining(userId, input)
+}
+
+export async function getTrainingsByUserId(userId: string, filters?: {
+  startDate?: string;
+  endDate?: string;
+  status?: TrainingStatus;
+  fundamental?: string;
+}): Promise<Training[]> {
+  if (useSupabase()) return supabase.getTrainingsByUserId(userId, filters)
+  const sql = await getSqlite()
+  return sql.getTrainingsByUserId(userId, filters)
+}
+
+export async function getTrainingById(id: string, userId: string): Promise<Training | null> {
+  if (useSupabase()) return supabase.getTrainingById(id, userId)
+  const sql = await getSqlite()
+  return sql.getTrainingById(id, userId)
+}
+
+export async function updateTraining(id: string, userId: string, data: Partial<Training>): Promise<Training | null> {
+  if (useSupabase()) return supabase.updateTraining(id, userId, data)
+  const sql = await getSqlite()
+  return sql.updateTraining(id, userId, data)
+}
+
+export async function deleteTraining(id: string, userId: string): Promise<boolean> {
+  if (useSupabase()) return supabase.deleteTraining(id, userId)
+  const sql = await getSqlite()
+  return sql.deleteTraining(id, userId)
+}
+
+// ---------------------------------------------------------------------------
 // SEED (delegado para seed.ts, que lida com ambos os modos)
 // ---------------------------------------------------------------------------
 
@@ -337,4 +387,5 @@ export type {
   User, Profile, Evaluation, Goal, GoalStatus, GoalMetricType,
   Team, TeamMember, TeamAthlete, Position, ServeType, Achievement, AchievementKey,
   RankingEntry, RankingCategory, AthleteCardData,
+  Training, TrainingType, TrainingStatus,
 }

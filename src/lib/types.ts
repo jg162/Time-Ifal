@@ -374,3 +374,66 @@ export const calculateAll = {
   verticalJump: calculateVerticalJump,
   bmi: calculateBMI,
 };
+
+// ---------------------------------------------------------------------------
+// TREINOS & CALENDÁRIO
+// ---------------------------------------------------------------------------
+
+export type TrainingType =
+  | 'Ataque'
+  | 'Saque'
+  | 'Recepção'
+  | 'Levantamento'
+  | 'Bloqueio'
+  | 'Defesa'
+  | 'Cobertura'
+  | 'Condicionamento físico'
+  | 'Treinamento técnico'
+  | 'Treinamento tático'
+  | 'Jogo ou coletivo'
+  | 'Alongamento e mobilidade'
+  | 'Outro';
+
+export const TRAINING_TYPES: TrainingType[] = [
+  'Ataque',
+  'Saque',
+  'Recepção',
+  'Levantamento',
+  'Bloqueio',
+  'Defesa',
+  'Cobertura',
+  'Condicionamento físico',
+  'Treinamento técnico',
+  'Treinamento tático',
+  'Jogo ou coletivo',
+  'Alongamento e mobilidade',
+  'Outro',
+];
+
+export type TrainingStatus = 'planejado' | 'realizado' | 'cancelado';
+
+export interface Training {
+  id: string;
+  user_id: string;
+  title: string;
+  training_date: string; // YYYY-MM-DD
+  start_time: string; // HH:mm
+  end_time?: string | null; // HH:mm
+  training_types: TrainingType[];
+  location?: string | null;
+  description?: string | null;
+  status: TrainingStatus;
+
+  // Registro de realização
+  completion_date?: string | null; // YYYY-MM-DD
+  actual_duration?: number | null; // em minutos
+  worked_fundamentals?: string[] | null;
+  completion_description?: string | null;
+  feedback_notes?: string | null;
+  difficulties?: string | null;
+  goals_achieved?: string | null;
+
+  created_at: string;
+  updated_at: string;
+}
+

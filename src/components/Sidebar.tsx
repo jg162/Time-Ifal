@@ -20,7 +20,8 @@ import {
   CreditCard,
   FileText,
   ChevronRight,
-  X
+  X,
+  Calendar
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -51,6 +52,7 @@ export default function Sidebar({ currentUser, isOpen, onClose }: SidebarProps) 
   const navItems: { name: string; href: string; icon: React.ElementType }[] = [
     { name: 'Início', href: '/dashboard', icon: Home },
     { name: 'Meu perfil', href: '/perfil', icon: User },
+    { name: 'Calendário de Treinos', href: '/treinos', icon: Calendar },
     { name: 'Nova avaliação', href: '/avaliacao', icon: PlusCircle },
     { name: 'Minhas avaliações', href: '/avaliacoes', icon: ClipboardList },
     { name: 'Time', href: '/time', icon: Users },
