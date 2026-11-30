@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { NewFeatureNotification } from '@/components/NewFeatureNotification';
 
 export const metadata: Metadata = {
   title: 'TIME IFAL | Plataforma de Avaliação e Acompanhamento Esportivo',
@@ -23,6 +24,7 @@ export default function RootLayout({
     <html lang="pt-BR" className="dark">
       <body className="antialiased selection:bg-emerald-500 selection:text-black">
         {children}
+        <NewFeatureNotification />
       </body>
     </html>
   );
